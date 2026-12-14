@@ -2,7 +2,7 @@ import { generateText } from "ai"
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
 import { createOpenAI } from "@ai-sdk/openai"
 import { Storage } from "@plasmohq/storage"
-import { DEFAULT_PROMPT, CONTINUOUS_CONVERSATION_PROMPT, OLLAMA_DEFAULT_HOST, OLLAMA_DEFAULT_PORT, OLLAMA_DEFAULT_MODEL, CLOUDFLARE_DEFAULT_MODEL, cloudflareBaseURL, LEGACY_CONTINUOUS_PROMPT_V1, LEGACY_DEFAULT_PROMPT_V1, LEGACY_DEFAULT_PROMPT_V2, DEFAULT_TONE_PRESETS, CLAUDE_CODE_DEFAULT_MODEL, CLAUDE_CODE_NATIVE_HOST } from "./constants"
+import { DEFAULT_PROMPT, CONTINUOUS_CONVERSATION_PROMPT, OLLAMA_DEFAULT_HOST, OLLAMA_DEFAULT_PORT, OLLAMA_DEFAULT_MODEL, CLOUDFLARE_DEFAULT_MODEL, cloudflareBaseURL, LEGACY_CONTINUOUS_PROMPT_V1, LEGACY_DEFAULT_PROMPT_V1, LEGACY_DEFAULT_PROMPT_V2, LEGACY_DEFAULT_PROMPT_V3, DEFAULT_TONE_PRESETS, CLAUDE_CODE_DEFAULT_MODEL, CLAUDE_CODE_NATIVE_HOST } from "./constants"
 import { buildProfilePrompt, checkKinkPreservation, enforceLength, resolveAudience } from "./utils/profile-field"
 import { describeAiError } from "./utils/ai-error"
 import { applyReplacementRules, buildMessagePrompt } from "./utils/message-prompt"
@@ -577,7 +577,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   const targets: { key: string; legacies: string[]; next: string }[] = [
     {
       key: "promptTemplate",
-      legacies: [LEGACY_DEFAULT_PROMPT_V1, LEGACY_DEFAULT_PROMPT_V2],
+      legacies: [LEGACY_DEFAULT_PROMPT_V1, LEGACY_DEFAULT_PROMPT_V2, LEGACY_DEFAULT_PROMPT_V3],
       next: DEFAULT_PROMPT
     },
     { key: "continuousPromptTemplate", legacies: [LEGACY_CONTINUOUS_PROMPT_V1], next: CONTINUOUS_CONVERSATION_PROMPT }

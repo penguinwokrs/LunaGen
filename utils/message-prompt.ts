@@ -6,6 +6,7 @@
  * ここではログを出さない。ログは呼び出し側（background.ts）の責務。
  */
 import { FOCUS_TOPIC_INSTRUCTION } from "../constants"
+import { MESSAGE_SHAPE_PLACEHOLDER, pickMessageShape } from "./message-shape"
 import { applyPremiumPrompt } from "./premium"
 import { injectToneBlock } from "./tone"
 
@@ -41,6 +42,8 @@ export interface BuildMessagePromptInput {
   isPremium?: boolean
   /** 口調の指示文。null / 未指定なら口調ブロックを足さない */
   toneInstruction?: string | null
+  /** 形のくじ引きに使う乱数。テストと評価で固定するため。既定は Math.random */
+  rand?: () => number
 }
 
 export function buildMessagePrompt({
@@ -52,11 +55,19 @@ export function buildMessagePrompt({
   demandSupplyHint,
   focusTopic,
   isPremium,
-  toneInstruction
+  toneInstruction,
+  rand = Math.random
 }: BuildMessagePromptInput): string {
   let prompt = template
 
   if (isPremium) prompt = applyPremiumPrompt(prompt)
+
+  // 形のくじはプレースホルダがあるときだけ差し込む。自分でテンプレートを書き換えた人の
+  // 手順と食い違わないよう、口調ブロックと違って末尾に足すことはしない。
+  // プロフィールを差し込む前に置き換える（本文中の同じ文字列を巻き込まないため）。
+  if (prompt.includes(MESSAGE_SHAPE_PLACEHOLDER)) {
+    prompt = prompt.split(MESSAGE_SHAPE_PLACEHOLDER).join(pickMessageShape(rand, { isPremium }))
+  }
 
   // split/join を使う。replace は置換文字列の $& や $' を特殊解釈するため、
   // プロフィール本文や入力欄のテキストに含まれるとプロンプトが壊れる。
