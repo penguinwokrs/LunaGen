@@ -15,7 +15,7 @@
 export const MESSAGE_SHAPE_PLACEHOLDER = "{message_shape}"
 
 const REACTION_OPENER =
-  "相手の一節について、自分が思ったことを一言書いて入る。相手が書いた内容を言い直して確かめる形にはしない"
+  "相手の一節に出てくる具体的な事柄に、短い相づちで触れて入る。相手が書いた内容を言い直して確かめる形にはしない"
 const SELF_OPENER = "自分のことから入る。自分の話は独立した1文にし、問いとは文を分ける"
 
 const QUESTIONS = [
