@@ -14,16 +14,9 @@
 /** テンプレート内で「今回の形」を差し込む位置 */
 export const MESSAGE_SHAPE_PLACEHOLDER = "{message_shape}"
 
-/**
- * 書き出しは相手の話に固定する。v1.23.0 までは半分の回で自分の話から入っていたが、
- * 利用者から「最初に相手の話を軸に話していくほうがよかった」と指摘された（2026-12-16）。
- */
-const OPENER =
-  "相手の一節に出てくる具体的な事柄に触れて入る。相手が書いた内容を言い直して確かめる形にはしない"
-const PARTNER_DEPTH =
-  "相手の一節を軸にする。相づちで終わらせず、その中身をどう受け取ったか（分かる点、思い浮かんだ場面など）を自分の言葉で一言続ける。「素敵」「魅力的」のような褒め言葉で済ませない"
-const SELF_PART =
-  "相手の話を受けたあとに、関係する自分の事実を短く1つ（自分のプロフィールに書かれた範囲で）。主役は相手の話のまま"
+const REACTION_OPENER =
+  "相手の一節に出てくる具体的な事柄に、短い相づちで触れて入る。相手が書いた内容を言い直して確かめる形にはしない"
+const SELF_OPENER = "自分のことから入る。自分の話は独立した1文にし、問いとは文を分ける"
 
 /**
  * 話題の軸。v1.21.0 のくじでは、相手が嗜好を書いていても自己紹介の趣味（サウナ、ライブ遠征等）
@@ -40,16 +33,15 @@ const QUESTIONS = [
 ]
 
 /**
- * 今回の形の指示文を返す。rand の呼び出し順は固定（問い、挨拶、名前、長さ、話題）。
+ * 今回の形の指示文を返す。rand の呼び出し順は固定（自分の話、書き出し、問い、挨拶、名前、長さ、話題）。
  *
- * v1.23.0 までは「自分の話を入れない」回（1/3）と「60〜100字」の回（1/2）があり、
- * 平均の文字数が旧プロンプトの約128字から83〜88字に落ちて、中身が薄いと指摘された。
- * 長さは旧と同じ程度に戻し、増えた分は相手の一節の受け止めで埋める。自分の話は毎回、短く後ろに置く。
- * 採らなかった案: 自分の話に理由や場面まで書かせる（評価用の自分のプロフィールでは嗜好の一文の
- * 言い換えが毎回出た）、相手のもう1か所にも触れる（「素敵な習慣ですね」のような褒め言葉が増え、審査で 25/5 に悪化）。
- * プレミアムは長さのくじを引かない（utils/premium.ts の 490〜500 字と矛盾させないため）。
+ * 自分の話を入れない回（1/3）は、自分から入る書き出しを選ばない。
+ * プレミアムは 490〜500 字を目指して「自分の開示を厚く」と指示されるので、
+ * 自分の話は必ず入れ、長さのくじは引かない（utils/premium.ts と矛盾させないため）。
  */
 export function pickMessageShape(rand: () => number = Math.random, { isPremium = false } = {}): string {
+  const withSelf = isPremium || rand() >= 1 / 3
+  const selfFirst = rand() < 0.5
   const question = QUESTIONS[Math.floor(rand() * QUESTIONS.length)]
   const withGreeting = rand() < 0.5
   const withName = rand() < 0.5
@@ -59,15 +51,16 @@ export function pickMessageShape(rand: () => number = Math.random, { isPremium =
   const lines = [
     "# 今回の形（文の組み立てについては、他の指示よりこれを優先する）",
     `- 話題: ${kinkTopic ? KINK_TOPIC : FREE_TOPIC}`,
-    `- 書き出し: ${OPENER}`,
-    `- 中身: ${PARTNER_DEPTH}`,
+    `- 書き出し: ${withSelf && selfFirst ? SELF_OPENER : REACTION_OPENER}`,
     `- 問い: ${question}`,
-    `- 自分の話: ${SELF_PART}`,
+    withSelf
+      ? "- 自分の話: 自分の事実を1つ入れる"
+      : "- 自分の話: 今回は入れない。相手の一節と問いだけで書く",
     withGreeting ? "- 挨拶: 冒頭に短く入れる" : "- 挨拶: 入れず、すぐ本題に入る",
     withName ? "- 名前: 1回だけ呼びかける" : "- 名前: 呼びかけない"
   ]
   if (!isPremium) {
-    lines.push(`- 長さ: ${longer ? "150〜190字" : "110〜150字"}を目安にする（上限は変わらない）`)
+    lines.push(`- 長さ: ${longer ? "100〜150字" : "60〜100字"}を目安にする（上限は変わらない）`)
   }
   return lines.join("\n")
 }
