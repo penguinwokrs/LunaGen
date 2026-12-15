@@ -1,0 +1,56 @@
+name: "TMP verify update.xml"
+# 一時ワークフロー。検証後に削除する
+on:
+  push:
+    branches:
+      - feat/self-update
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          pnpm build
+          pnpm package
+      - name: Create CRX
+        run: |
+          echo "${{ secrets.CRX_PRIVATE_KEY }}" > /tmp/extension.pem
+          npx crx3 build/chrome-mv3-prod -o build/chrome-mv3-prod.crx -p /tmp/extension.pem
+          rm /tmp/extension.pem
+      - name: Create update manifest
+        # CRX で入れた拡張（Android の Edge Canary）がブラウザ自身で更新するための更新情報。
+        # manifest の update_url が releases/latest/download/update.xml を指すので、
+        # 最新リリースに必ず添付する。appid は manifest.key から決まる固定の拡張ID。
+        run: |
+          V=9.9.9
+          cat > build/update.xml <<EOF
+          <?xml version='1.0' encoding='UTF-8'?>
+          <gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>
+            <app appid='dgfbmaalplhmjancpiekkndbifboefmb'>
+              <updatecheck codebase='https://github.com/${{ github.repository }}/releases/download/v${V}/chrome-mv3-prod.crx' version='${V}' />
+            </app>
+          </gupdate>
+          EOF
+          cat build/update.xml
+
+      - run: grep -o '"update_url":"[^"]*"' build/chrome-mv3-prod/manifest.json
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v9.9.9-verify
+          name: TMP verify update.xml
+          draft: true
+          files: |
+            build/chrome-mv3-prod.crx
+            build/update.xml
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
