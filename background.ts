@@ -8,6 +8,7 @@ import { describeAiError } from "./utils/ai-error"
 import { applyReplacementRules, buildMessagePrompt } from "./utils/message-prompt"
 import { addLog } from "./utils/logger"
 import { migratePrompt } from "./utils/prompt-migration"
+import { withSlopRetry } from "./utils/slop-check"
 import { decideFallback } from "./utils/fallback"
 import { cloudflareMaxOutputTokens } from "./utils/cloudflare-model"
 import { resolveToneInstruction, type TonePreset } from "./utils/tone"
@@ -292,6 +293,21 @@ async function handleGenerateMessage({ myProfile, targetProfile, targetName, cha
 
   try {
     let result = await generateOnce(prompt)
+
+    // 初回メッセージだけ、決まり文句が出たら1回だけ作り直す（会話の続きは対象外）。
+    // プレミアムの長さの再試行より前に行う。
+    if (!chatHistory && result.text) {
+      const checked = await withSlopRetry(
+        result,
+        (note) => generateOnce(`${prompt}${note}`),
+        (r) => r.text,
+        { myProfile, targetProfile }
+      )
+      if (checked.retried) {
+        await logBG("info", `Slop retry: ${checked.firstHits.join(",")} → ${checked.hits.join(",") || "none"}`)
+      }
+      result = checked.result
+    }
 
     // Premium: 上限500を超えない範囲で、できるだけ500文字に近づける。
     // 受理帯(490〜500)に入るまで最大2回リトライし、上限超過しない最良候補を採用する。

@@ -70,6 +70,11 @@ export const PromptTemplateSection = ({
                 以下の変数は自動的に置換されます:<br />
                 <code style={{ background: "#eee", padding: "2px 4px" }}>{`{my_info_clean}`}</code> : 自分のプロフィール<br />
                 <code style={{ background: "#eee", padding: "2px 4px" }}>{`{target_info_clean}`}</code> : 相手のプロフィール
+                {activeTab === "initial" && (
+                    <>
+                        <br /><code style={{ background: "#eee", padding: "2px 4px" }}>{`{message_shape}`}</code> : 今回の形（書き出し・問いの形などを生成のたびに変える指示。消すと毎回同じ形になりやすい）
+                    </>
+                )}
                 {activeTab === "continuous" && (
                     <>
                         <br /><code style={{ background: "#eee", padding: "2px 4px" }}>{`{chat_history}`}</code> : 会話履歴

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { findSlop } from "./slop-check"
+import { findSlop, withSlopRetry } from "./slop-check"
 
 const myProfile = "リードする側。言葉で少しずつ追い詰めていくのが好きです。"
 const targetProfile = "甘やかされながら、ちゃんと叱ってもらえる関係が理想。"
@@ -39,5 +39,43 @@ describe("findSlop: 自分の型の説明の言い換え", () => {
   it("「〜なほうなのですが」「〜タイプなんですが」も検出する", () => {
     expect(findSlop("好きなほうなのですが、")).toEqual(["自分の型の説明"])
     expect(findSlop("じっくりいくタイプなんですが")).toEqual(["自分の型の説明"])
+  })
+})
+
+describe("withSlopRetry", () => {
+  const ctx = {}
+  const id = (s: string) => s
+
+  it("引っかからなければ作り直さない", async () => {
+    let called = 0
+    const r = await withSlopRetry("夜勤明けのサウナ、そのまま寝ますか？", async () => (called++, "x"), id, ctx)
+    expect(r.retried).toBe(false)
+    expect(called).toBe(0)
+  })
+
+  it("作り直しの指示に引っかかった項目を伝え、検出の少ないほうを採る", async () => {
+    let note = ""
+    const r = await withSlopRetry(
+      "写真展が気になりました。会場と家、どちらが多いですか？",
+      async (n) => ((note = n), "写真展のあと、どこで書くんですか？"),
+      id,
+      ctx
+    )
+    expect(note).toContain("前置き")
+    expect(note).toContain("選択肢を並べない")
+    expect(r.result).toBe("写真展のあと、どこで書くんですか？")
+    expect(r.retried).toBe(true)
+  })
+
+  it("作り直しても減らなければ1回目を採る", async () => {
+    const first = "気になりました。どちらが多いですか？"
+    const r = await withSlopRetry(first, async () => "目が留まりました。どちらが好きですか？", id, ctx)
+    expect(r.result).toBe(first)
+  })
+
+  it("作り直しが空なら1回目を採る", async () => {
+    const first = "気になりました"
+    const r = await withSlopRetry(first, async () => "", id, ctx)
+    expect(r.result).toBe(first)
   })
 })

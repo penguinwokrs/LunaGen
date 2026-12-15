@@ -17,7 +17,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { DEFAULT_PROMPT, LEGACY_DEFAULT_PROMPT_V3 } from "../constants"
 import { replacementRules } from "../assets/replacement_rules"
 import { applyReplacementRules, buildMessagePrompt } from "../utils/message-prompt"
-import { findSlop } from "../utils/slop-check"
+import { findSlop, withSlopRetry } from "../utils/slop-check"
 import { genClaude, genGemini } from "./eval-providers"
 import { hint, myProfile, targets } from "./synthetic-profiles"
 
@@ -27,6 +27,8 @@ const PROVIDERS = (process.env.PROVIDERS || "gemini,claude:sonnet").split(",")
 const OUT_DIR = process.env.OUT_DIR || "test-results/slop-eval"
 /** PREMIUM=1 でプレミアム（490〜500字）として組み立てる */
 const IS_PREMIUM = process.env.PREMIUM === "1"
+/** RETRY=1 で新プロンプトの腕に本番と同じ作り直し（withSlopRetry）を通す */
+const RETRY = process.env.RETRY === "1"
 const CAP = IS_PREMIUM ? 500 : 200
 const NAME = "みなと"
 
@@ -45,6 +47,9 @@ type Gen = {
   text?: string
   error?: string
   slop?: string[]
+  /** RETRY=1 のとき、作り直し前の検出と作り直したかどうか */
+  firstSlop?: string[]
+  retried?: boolean
 }
 const gens: Gen[] = []
 
@@ -65,8 +70,13 @@ for (let run = 1; run <= RUNS; run++) {
         )
         const shape = prompt.match(/# 今回の形[^\n]*\n((?:- [^\n]*\n?)+)/)?.[1].trim()
         try {
-          const text = await generate(provider, prompt)
-          return { target: t.id, provider, arm, run, shape, text, slop: findSlop(text, { myProfile, targetProfile: t.profile }) }
+          const ctx = { myProfile, targetProfile: t.profile }
+          const first = await generate(provider, prompt)
+          if (RETRY && arm === "new") {
+            const r = await withSlopRetry(first, (note) => generate(provider, `${prompt}${note}`), (x) => x, ctx)
+            return { target: t.id, provider, arm, run, shape, text: r.result, slop: r.hits, firstSlop: r.firstHits, retried: r.retried }
+          }
+          return { target: t.id, provider, arm, run, shape, text: first, slop: findSlop(first, ctx) }
         } catch (e: any) {
           return { target: t.id, provider, arm, run, shape, error: String(e?.message ?? e).slice(0, 200) }
         }
@@ -168,7 +178,10 @@ const report = `# 初回メッセージの AI っぽさ（旧 V3 と現行の比
 |${"---|".repeat(ITEMS.length + 10)}
 ${rows.map((r) => `| ${r} |`).join("\n")}
 
-## 審査: どちらが AI の書いた文に見えるか（Gemini、提示順はランダム）
+${RETRY ? `作り直し（新のみ）: ${PROVIDERS.map((p) => {
+  const gs = gens.filter((g) => g.provider === p && g.arm === "new" && g.text)
+  return `${p} ${gs.filter((g) => g.retried).length}/${gs.length} 回`
+}).join(" / ")}\n\n` : ""}## 審査: どちらが AI の書いた文に見えるか（Gemini、提示順はランダム）
 
 | プロバイダー | 新が AI っぽい | 旧が AI っぽい | 判定不能 |
 |---|---|---|---|
