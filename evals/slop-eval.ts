@@ -143,7 +143,7 @@ for (const provider of PROVIDERS) {
 
 // ===== 集計 =====
 
-const ITEMS = ["着目の表明", "2択の問い", "面接調の問い", "自分の型の説明", "長い引用", "自分プロフィールの丸写し"]
+const ITEMS = ["着目の表明", "2択の問い", "自分の型の説明", "長い引用", "自分プロフィールの丸写し"]
 const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : "-")
 const rows: string[] = []
 for (const provider of PROVIDERS) {
