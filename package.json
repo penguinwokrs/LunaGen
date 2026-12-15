@@ -54,7 +54,9 @@
       "downloads",
       "tabs",
       "scripting",
-      "nativeMessaging"
-    ]
+      "nativeMessaging",
+      "alarms"
+    ],
+    "update_url": "https://github.com/penguinwokrs/LunaGen/releases/latest/download/update.xml"
   }
 }

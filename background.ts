@@ -12,6 +12,7 @@ import { withSlopRetry } from "./utils/slop-check"
 import { decideFallback } from "./utils/fallback"
 import { cloudflareMaxOutputTokens } from "./utils/cloudflare-model"
 import { resolveToneInstruction, type TonePreset } from "./utils/tone"
+import { shouldReload } from "./utils/self-reload"
 
 import { replacementRules as defaultReplacementRules } from "./assets/replacement_rules"
 
@@ -20,10 +21,51 @@ const syncStorage = new Storage({ area: "sync" })
 
 const logBG = (level: string, message: string, detail?: any) => addLog(level, message, detail, "BG")
 
+/** 処理中の生成の数。0 でないあいだは自己再読み込みを見送る */
+let inFlight = 0
+const track = <T>(p: Promise<T>): Promise<T> => {
+  inFlight++
+  return p.finally(() => inFlight--)
+}
+
+// ===== PC（unpacked）の自己再読み込み。仕組みは utils/self-reload.ts =====
+const SELF_RELOAD_ALARM = "self-reload-check"
+
+async function checkSelfReload() {
+  try {
+    if (!chrome.management?.getSelf) return
+    const self = await chrome.management.getSelf()
+    const res = await fetch(chrome.runtime.getURL("manifest.json"), { cache: "no-store" })
+    const diskVersion: string | null = res.ok ? (await res.json()).version ?? null : null
+    const runningVersion = chrome.runtime.getManifest().version
+    // 設定画面など拡張のページが開いていたら見送る。読み込み直すと閉じてしまい、書きかけの内容を失う
+    const openPages: unknown[] = (await (chrome.runtime as any).getContexts?.({ contextTypes: ["TAB"] })) ?? []
+    const busy = inFlight > 0 || openPages.length > 0
+    if (shouldReload({ installType: self.installType, runningVersion, diskVersion, busy })) {
+      await logBG("info", `Self reload: ${runningVersion} → ${diskVersion}`)
+      chrome.runtime.reload()
+    }
+  } catch (err: any) {
+    await logBG("warn", "Self reload check failed", { error: err.message })
+  }
+}
+
+// アラームはブラウザを再起動すると消えることがあるので、起動のたびに作り直す。
+// Android の Edge Canary は拡張 API が一部しか無いことがあるので、無ければ何もしない
+// （トップレベルで例外を出すとサービスワーカーごと起動できなくなる）。
+const ensureSelfReloadAlarm = () => chrome.alarms?.create(SELF_RELOAD_ALARM, { periodInMinutes: 30 })
+chrome.runtime.onStartup.addListener(() => {
+  ensureSelfReloadAlarm()
+  checkSelfReload()
+})
+chrome.alarms?.onAlarm.addListener((alarm) => {
+  if (alarm.name === SELF_RELOAD_ALARM) checkSelfReload()
+})
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "generate_message") {
     logBG("info", "Generating message...")
-    handleGenerateMessage(request)
+    track(handleGenerateMessage(request))
       .then((res) => {
         logBG("info", "Message generated successfully")
         sendResponse(res)
@@ -51,7 +93,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
   if (request.action === "generate_profile") {
     logBG("info", `Profile generation requested: ${request.fieldType}/${request.taste}`)
-    handleGenerateProfile(request)
+    track(handleGenerateProfile(request))
       .then((res) => sendResponse(res))
       .catch((err) => {
         logBG("error", "Failed to generate profile", { error: err.message })
@@ -590,6 +632,7 @@ async function generateWithOllama(prompt: string, model: string, baseURL: string
  * ユーザーが編集済みなら何もしない（migratePrompt が null を返す）。
  */
 chrome.runtime.onInstalled.addListener(async () => {
+  ensureSelfReloadAlarm()
   const targets: { key: string; legacies: string[]; next: string }[] = [
     {
       key: "promptTemplate",

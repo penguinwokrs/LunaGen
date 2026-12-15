@@ -89,7 +89,13 @@ export const ProfileImprovePanel = ({ textarea, fieldType, onClose }: ProfileImp
         } catch (e: any) {
             setCards((prev) => ({
                 ...prev,
-                [tasteId]: { status: "error", message: e?.message || String(e) }
+                [tasteId]: {
+                    status: "error",
+                    // 拡張の更新直後（自動更新の再読み込み後を含む）は sendMessage 自体が失敗する
+                    message: /context invalidated/i.test(e?.message || "")
+                        ? "拡張機能が更新されました。ページを再読み込みしてからお試しください。"
+                        : e?.message || String(e)
+                }
             }))
         }
     }
