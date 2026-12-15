@@ -56,7 +56,7 @@ describe("DEFAULT_PROMPT", () => {
 
   it("自由記述が少ない相手のフォールバックを持つ", () => {
     expect(DEFAULT_PROMPT).toContain("# 相手の自由記述が少ない場合")
-    expect(DEFAULT_PROMPT).toContain("100文字程度で短く書く")
+    expect(DEFAULT_PROMPT).toContain("- ほぼ無い: 自分の開示1つと")
   })
 
   it("プレースホルダを両方持つ", () => {
