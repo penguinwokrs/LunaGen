@@ -42,6 +42,16 @@ AIの選択、APIキーの設定、自分のプロフィールの学習など、
 **更新するとき**: 新しい ZIP を**同じフォルダに上書き解凍**し、`chrome://extensions` で LunaGen の 🔄（再読み込み）を押すだけです。
 拡張を削除しない限り、APIキーなどの設定は引き継がれます（拡張IDは `manifest.key` で固定されています）。
 
+**自動で更新する（Windows）**: [`scripts/windows/update-lunagen.ps1`](scripts/windows/update-lunagen.ps1) をダウンロードし、PowerShell で次を1回だけ実行します（`-InstallDir` は解凍したフォルダ）。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File update-lunagen.ps1 -InstallDir "C:\Users\you\LunaGen" -Register
+```
+
+1時間ごとに最新リリースを確かめ、新しいバージョンがあればフォルダに上書き展開するタスク（「LunaGen Update」）が登録されます。拡張は30分ごとに自分のフォルダのバージョンを確かめ、新しくなっていれば自分で読み込み直します。🔄 を押す必要はありません。止めたいときはタスク スケジューラで「LunaGen Update」を削除してください。
+
+**Android（Edge Canary）**: 開発者オプションの「Extension install by crx」でリリースの `chrome-mv3-prod.crx` を入れます。v1.23.0 以降の CRX にはブラウザ用の更新情報（`update.xml`）の場所が入っているので、ブラウザが自動で更新する見込みです（Edge Canary で効くかは検証中）。
+
 > 以前 CRX でインストールしていた場合は、一度 CRX 版を削除してから上記手順で読み込んでください（同じIDのため併存できません）。
 > 削除時に設定が消えるので、APIキーはこの切り替え時に一度だけ再入力が必要です。
 
