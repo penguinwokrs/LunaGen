@@ -44,3 +44,17 @@ describe("pickMessageShape", () => {
     expect(pickMessageShape(() => 0)).not.toContain("undefined")
   })
 })
+
+describe("pickMessageShape: 話題の軸", () => {
+  it("7番目の乱数で、嗜好から選ぶ回と自由に選ぶ回が分かれる", () => {
+    expect(pickMessageShape(seq(0, 0, 0, 0, 0, 0, 0))).toContain("話題: 相手の嗜好")
+    expect(pickMessageShape(seq(0, 0, 0, 0, 0, 0, 0.9))).toContain("話題: 相手の一節は、自己紹介・嗜好・求める条件のどこから")
+  })
+
+  it("嗜好から選ぶ回は約半分", () => {
+    let kink = 0
+    for (let i = 0; i < 3000; i++) if (pickMessageShape().includes("話題: 相手の嗜好")) kink++
+    expect(kink / 3000).toBeGreaterThan(0.45)
+    expect(kink / 3000).toBeLessThan(0.55)
+  })
+})

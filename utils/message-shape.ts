@@ -18,6 +18,14 @@ const REACTION_OPENER =
   "相手の一節に出てくる具体的な事柄に、短い相づちで触れて入る。相手が書いた内容を言い直して確かめる形にはしない"
 const SELF_OPENER = "自分のことから入る。自分の話は独立した1文にし、問いとは文を分ける"
 
+/**
+ * 話題の軸。v1.21.0 のくじでは、相手が嗜好を書いていても自己紹介の趣味（サウナ、ライブ遠征等）
+ * ばかりを選び、嗜好のマッチングサイトとして踏み込みが弱かった。半分の回は嗜好から選ばせる。
+ */
+const KINK_TOPIC =
+  "相手の嗜好（【嗜好】の本文、好みのカード、求める関係・役割）から一節を選ぶ。自分の話を入れるなら、自分の嗜好・役割から選ぶ"
+const FREE_TOPIC = "相手の一節は、自己紹介・嗜好・求める条件のどこから選んでもよい"
+
 const QUESTIONS = [
   "選択肢を並べず、相手が自由に答えられる問いにする",
   "相手が書いたことの理由やきっかけを聞く",
@@ -25,7 +33,7 @@ const QUESTIONS = [
 ]
 
 /**
- * 今回の形の指示文を返す。rand の呼び出し順は固定（自分の話、書き出し、問い、挨拶、名前、長さ）。
+ * 今回の形の指示文を返す。rand の呼び出し順は固定（自分の話、書き出し、問い、挨拶、名前、長さ、話題）。
  *
  * 自分の話を入れない回（1/3）は、自分から入る書き出しを選ばない。
  * プレミアムは 490〜500 字を目指して「自分の開示を厚く」と指示されるので、
@@ -38,9 +46,11 @@ export function pickMessageShape(rand: () => number = Math.random, { isPremium =
   const withGreeting = rand() < 0.5
   const withName = rand() < 0.5
   const longer = rand() < 0.5
+  const kinkTopic = rand() < 0.5
 
   const lines = [
     "# 今回の形（文の組み立てについては、他の指示よりこれを優先する）",
+    `- 話題: ${kinkTopic ? KINK_TOPIC : FREE_TOPIC}`,
     `- 書き出し: ${withSelf && selfFirst ? SELF_OPENER : REACTION_OPENER}`,
     `- 問い: ${question}`,
     withSelf
