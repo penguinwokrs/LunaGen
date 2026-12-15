@@ -151,23 +151,3 @@ describe("applyReplacementRules", () => {
     expect(applyReplacementRules("そのまま", [{ from: "", to: "X" }])).toBe("そのまま")
   })
 })
-
-describe("buildMessagePrompt: 今回の形", () => {
-  const withShape = `冒頭\n{message_shape}\n\n# 自分のプロフィール\n{my_info_clean}\n\n# 相手のプロフィール\n{target_info_clean}`
-
-  it("{message_shape} があればくじで選んだ形に置き換える", () => {
-    const out = buildMessagePrompt({ ...base, template: withShape, rand: () => 0 })
-    expect(out).not.toContain("{message_shape}")
-    expect(out).toContain("# 今回の形")
-    expect(out.indexOf("# 今回の形")).toBeLessThan(out.indexOf("# 自分のプロフィール"))
-  })
-
-  it("{message_shape} が無いテンプレートには何も足さない", () => {
-    expect(buildMessagePrompt(base)).not.toContain("# 今回の形")
-  })
-
-  it("プレミアムでは長さのくじを引かない", () => {
-    const out = buildMessagePrompt({ ...base, template: withShape, isPremium: true, rand: () => 0 })
-    expect(out).not.toContain("を目安にする")
-  })
-})

@@ -2,13 +2,12 @@ import { generateText } from "ai"
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
 import { createOpenAI } from "@ai-sdk/openai"
 import { Storage } from "@plasmohq/storage"
-import { DEFAULT_PROMPT, CONTINUOUS_CONVERSATION_PROMPT, OLLAMA_DEFAULT_HOST, OLLAMA_DEFAULT_PORT, OLLAMA_DEFAULT_MODEL, CLOUDFLARE_DEFAULT_MODEL, cloudflareBaseURL, LEGACY_CONTINUOUS_PROMPT_V1, LEGACY_DEFAULT_PROMPT_V1, LEGACY_DEFAULT_PROMPT_V2, LEGACY_DEFAULT_PROMPT_V3, DEFAULT_TONE_PRESETS, CLAUDE_CODE_DEFAULT_MODEL, CLAUDE_CODE_NATIVE_HOST } from "./constants"
+import { DEFAULT_PROMPT, CONTINUOUS_CONVERSATION_PROMPT, OLLAMA_DEFAULT_HOST, OLLAMA_DEFAULT_PORT, OLLAMA_DEFAULT_MODEL, CLOUDFLARE_DEFAULT_MODEL, cloudflareBaseURL, LEGACY_CONTINUOUS_PROMPT_V1, LEGACY_DEFAULT_PROMPT_V1, LEGACY_DEFAULT_PROMPT_V2, DEFAULT_TONE_PRESETS, CLAUDE_CODE_DEFAULT_MODEL, CLAUDE_CODE_NATIVE_HOST } from "./constants"
 import { buildProfilePrompt, checkKinkPreservation, enforceLength, resolveAudience } from "./utils/profile-field"
 import { describeAiError } from "./utils/ai-error"
 import { applyReplacementRules, buildMessagePrompt } from "./utils/message-prompt"
 import { addLog } from "./utils/logger"
 import { migratePrompt } from "./utils/prompt-migration"
-import { withSlopRetry } from "./utils/slop-check"
 import { decideFallback } from "./utils/fallback"
 import { cloudflareMaxOutputTokens } from "./utils/cloudflare-model"
 import { resolveToneInstruction, type TonePreset } from "./utils/tone"
@@ -336,21 +335,6 @@ async function handleGenerateMessage({ myProfile, targetProfile, targetName, cha
   try {
     let result = await generateOnce(prompt)
 
-    // 初回メッセージだけ、決まり文句が出たら1回だけ作り直す（会話の続きは対象外）。
-    // プレミアムの長さの再試行より前に行う。
-    if (!chatHistory && result.text) {
-      const checked = await withSlopRetry(
-        result,
-        (note) => generateOnce(`${prompt}${note}`),
-        (r) => r.text,
-        { myProfile, targetProfile }
-      )
-      if (checked.retried) {
-        await logBG("info", `Slop retry: ${checked.firstHits.join(",")} → ${checked.hits.join(",") || "none"}`)
-      }
-      result = checked.result
-    }
-
     // Premium: 上限500を超えない範囲で、できるだけ500文字に近づける。
     // 受理帯(490〜500)に入るまで最大2回リトライし、上限超過しない最良候補を採用する。
     if (isPremium && result.text) {
@@ -636,7 +620,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   const targets: { key: string; legacies: string[]; next: string }[] = [
     {
       key: "promptTemplate",
-      legacies: [LEGACY_DEFAULT_PROMPT_V1, LEGACY_DEFAULT_PROMPT_V2, LEGACY_DEFAULT_PROMPT_V3],
+      legacies: [LEGACY_DEFAULT_PROMPT_V1, LEGACY_DEFAULT_PROMPT_V2],
       next: DEFAULT_PROMPT
     },
     { key: "continuousPromptTemplate", legacies: [LEGACY_CONTINUOUS_PROMPT_V1], next: CONTINUOUS_CONVERSATION_PROMPT }
