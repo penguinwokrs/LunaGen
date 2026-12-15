@@ -6,8 +6,7 @@ import {
   FOCUS_TOPIC_INSTRUCTION,
   LEGACY_CONTINUOUS_PROMPT_V1,
   LEGACY_DEFAULT_PROMPT_V1,
-  LEGACY_DEFAULT_PROMPT_V2,
-  LEGACY_DEFAULT_PROMPT_V3
+  LEGACY_DEFAULT_PROMPT_V2
 } from "./constants"
 
 // プロンプトが具体トピックを名指しすると、LLMは素材が無くてもその話題へ逃げる。
@@ -34,29 +33,15 @@ describe("DEFAULT_PROMPT", () => {
     expect(DEFAULT_PROMPT).toContain("相手のプロフィールに無い話題を持ち出すこと")
   })
 
-  // 2026-12-15: ステップ1〜3の順番の指定が、相手が誰でも同じ骨組みの文を生んでいた。
-  // 形はコードのくじ（utils/message-shape.ts）で決めるので、プロンプトで順番を決め直さないこと。
-  it("書く内容と、今回の形の差し込み位置を持つ", () => {
-    expect(DEFAULT_PROMPT).toContain("# 書く内容")
-    expect(DEFAULT_PROMPT).toContain("{message_shape}")
-    expect(DEFAULT_PROMPT).not.toContain("# ステップ1")
-  })
-
-  // 癖の元になっていた指示。戻すと「〜が気になりました」「どちらですか？」「文末の😊」が戻る
-  it("癖の元になっていた指示を持たない", () => {
-    expect(DEFAULT_PROMPT).not.toContain("1語でも拾って")
-    expect(DEFAULT_PROMPT).not.toContain("選択肢を2つ示す")
-    expect(DEFAULT_PROMPT).not.toContain("絵文字（\u{1F60A}")
-  })
-
-  it("自分のプロフィールの文を言い直させ、事実は足させない", () => {
-    expect(DEFAULT_PROMPT).toContain("自分のプロフィールの文をそのまま使わず、自分の言葉で言い直す")
-    expect(DEFAULT_PROMPT).toContain("新しい事実は足さない")
+  it("3ステップの手順を持つ", () => {
+    expect(DEFAULT_PROMPT).toContain("# ステップ1: 主役にする一節を選ぶ")
+    expect(DEFAULT_PROMPT).toContain("# ステップ2: 自分の側の具体を1つ添える")
+    expect(DEFAULT_PROMPT).toContain("# ステップ3: 答えやすい問いで締める")
   })
 
   it("自由記述が少ない相手のフォールバックを持つ", () => {
     expect(DEFAULT_PROMPT).toContain("# 相手の自由記述が少ない場合")
-    expect(DEFAULT_PROMPT).toContain("- ほぼ無い: 自分の開示1つと")
+    expect(DEFAULT_PROMPT).toContain("100文字程度で短く書く")
   })
 
   it("プレースホルダを両方持つ", () => {
@@ -147,11 +132,6 @@ describe("LEGACY プロンプト定数", () => {
 
   it("V2はV1とも異なる（別世代のスナップショット）", () => {
     expect(LEGACY_DEFAULT_PROMPT_V2).not.toBe(LEGACY_DEFAULT_PROMPT_V1)
-  })
-
-  it("V3は現行のDEFAULT_PROMPTと異なり、旧手順を持つ", () => {
-    expect(LEGACY_DEFAULT_PROMPT_V3).not.toBe(DEFAULT_PROMPT)
-    expect(LEGACY_DEFAULT_PROMPT_V3).toContain("# ステップ1: 主役にする一節を選ぶ")
   })
 
   it("旧継続プロンプトは新継続プロンプトと異なる", () => {
