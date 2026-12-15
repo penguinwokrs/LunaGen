@@ -11,6 +11,8 @@ describe("findSlop", () => {
     expect(findSlop("そこに目が留まりました")).toEqual(["着目の表明"])
     expect(findSlop("書くのは会場と家、どちらが多いですか？")).toEqual(["2択の問い"])
     expect(findSlop("焦らず進めたいほうです。")).toEqual(["自分の型の説明"])
+    expect(findSlop("具体的にどんな場面が好きですか？")).toEqual(["面接調の問い"])
+    expect(findSlop("どういったきっかけですか？")).toEqual(["面接調の問い"])
   })
 
   it("相手の文を8字以上そのまま「」で引用したら検出する", () => {
