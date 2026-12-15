@@ -30,7 +30,10 @@ if ($Register) {
 
 $manifestPath = Join-Path $InstallDir "manifest.json"
 if (-not (Test-Path $manifestPath)) { throw "manifest.json が見つかりません: $InstallDir" }
-$current = (Get-Content $manifestPath -Raw | ConvertFrom-Json).version
+$installed = Get-Content $manifestPath -Raw | ConvertFrom-Json
+# /MIR は対象フォルダの余分なファイルを消すので、LunaGen のフォルダ以外を指定していたら止める
+if ($installed.name -ne "LunaGen") { throw "LunaGen のフォルダではありません（manifest の name: $($installed.name)）: $InstallDir" }
+$current = $installed.version
 
 $release = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ "User-Agent" = "lunagen-updater" }
 $latest = $release.tag_name.TrimStart("v")
@@ -51,6 +54,7 @@ try {
   $src = Join-Path $tmp "ext"
   Expand-Archive $zip -DestinationPath $src -Force
   if (-not (Test-Path (Join-Path $src "manifest.json"))) { throw "zip に manifest.json がありません" }
+  if ((Get-Content (Join-Path $src "manifest.json") -Raw | ConvertFrom-Json).name -ne "LunaGen") { throw "zip の中身が LunaGen ではありません" }
 
   # 古いビルドのファイル（名前にハッシュが付く）も消すため /MIR。manifest.json だけは除いて最後に置く
   robocopy $src $InstallDir /MIR /XF manifest.json /NFL /NDL /NJH /NJS /NP | Out-Null

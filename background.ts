@@ -38,7 +38,10 @@ async function checkSelfReload() {
     const res = await fetch(chrome.runtime.getURL("manifest.json"), { cache: "no-store" })
     const diskVersion: string | null = res.ok ? (await res.json()).version ?? null : null
     const runningVersion = chrome.runtime.getManifest().version
-    if (shouldReload({ installType: self.installType, runningVersion, diskVersion, busy: inFlight > 0 })) {
+    // 設定画面など拡張のページが開いていたら見送る。読み込み直すと閉じてしまい、書きかけの内容を失う
+    const openPages: unknown[] = (await (chrome.runtime as any).getContexts?.({ contextTypes: ["TAB"] })) ?? []
+    const busy = inFlight > 0 || openPages.length > 0
+    if (shouldReload({ installType: self.installType, runningVersion, diskVersion, busy })) {
       await logBG("info", `Self reload: ${runningVersion} → ${diskVersion}`)
       chrome.runtime.reload()
     }
